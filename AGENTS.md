@@ -35,7 +35,7 @@ when that lands, add the owning skill here.
 - The candy's own `check:` steps are the R10 witness: they assert the server
   script is present at `/opt/harness-mcp/mcp_server.py`, the `python3`
   interpreter and package, the running fixture answering an `mcp: ping`, a
-  `tools/list` advertising `list_notebooks` / `insert_cell` / `execute_cell`, and
+  `tools/list` advertising `list_items` / `insert_item` / `execute_item`, and
   the reachable port.
 - The merge gate is the **org-wide** `charly/pr-validator` (required check
   `validate / validate`, defined in `opencharly/.github`); this repo has **no**
@@ -49,8 +49,8 @@ when that lands, add the owning skill here.
   the contract the `mcp:` check verb depends on.
 - The `port:` field (`8888`), the `mcp_provide` URL (`:8888/mcp`), and the
   service exec must stay in step.
-- Keep the advertised tool names aligned with what the harness recipe matchers
-  expect; a stub that drifts from the recipe hides a real integration break.
+- Keep the advertised tool names aligned with the fixture's own `check:` steps
+  and README; a stub that drifts from them hides a real integration break.
 
 ## Landing
 

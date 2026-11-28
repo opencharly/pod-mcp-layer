@@ -6,10 +6,10 @@ mcp-layer:
             the `mcp:` check verb (exercised via `charly check live <pod> --filter mcp`,
             dispatched out-of-process by candy/plugin-mcp) probes: initialize, ping,
             tools/list, tools/call.
-            Advertises three jupyter-named tools (list_notebooks, insert_cell,
-            execute_cell) so the mcp-protocol-probe recipe's matchers all
-            satisfy. Stdlib-only Python (no fastmcp install) keeps the image
-            small and the build fast.
+            Advertises three generic fixture tools (list_items, insert_item,
+            execute_item) so the mcp: check verb's list-tools and call matchers
+            are exercised. Stdlib-only Python (no fastmcp install) keeps the
+            image small and the build fast.
         require:
             - '@github.com/opencharly/layer-supervisord:v2026.271.1817'
             # plugin-mcp is the OUT-OF-TREE plugin that serves the `mcp:` check verb
@@ -30,7 +30,7 @@ mcp-layer:
         port:
             - 8888
         mcp_provide:
-            - name: jupyter
+            - name: harness-mcp-fixture
               url: "http://{{.ContainerName}}:8888/mcp"
               transport: http
         service:
@@ -69,8 +69,8 @@ mcp-layer:
 
                 TOOLS = [
                     {
-                        "name": "list_notebooks",
-                        "description": "List all notebooks accessible in the workspace.",
+                        "name": "list_items",
+                        "description": "List all items accessible in the workspace.",
                         "inputSchema": {
                             "type": "object",
                             "properties": {},
@@ -78,23 +78,23 @@ mcp-layer:
                         },
                     },
                     {
-                        "name": "insert_cell",
-                        "description": "Insert a new cell at the given position in a notebook.",
+                        "name": "insert_item",
+                        "description": "Insert a new item at the given position.",
                         "inputSchema": {
                             "type": "object",
                             "properties": {
                                 "path": {"type": "string"},
                                 "index": {"type": "integer"},
                                 "source": {"type": "string"},
-                                "cell_type": {"type": "string"},
+                                "item_type": {"type": "string"},
                             },
                             "required": ["path", "index", "source"],
                             "additionalProperties": False,
                         },
                     },
                     {
-                        "name": "execute_cell",
-                        "description": "Execute a cell and return its outputs.",
+                        "name": "execute_item",
+                        "description": "Execute an item and return its outputs.",
                         "inputSchema": {
                             "type": "object",
                             "properties": {
@@ -109,12 +109,12 @@ mcp-layer:
 
 
                 def call_tool(name, args):
-                    if name == "list_notebooks":
-                        return [{"path": "intro.ipynb", "name": "intro.ipynb"}]
-                    if name == "insert_cell":
+                    if name == "list_items":
+                        return [{"path": "intro.txt", "name": "intro.txt"}]
+                    if name == "insert_item":
                         idx = (args or {}).get("index", 0)
-                        return f"Cell inserted at index {idx}"
-                    if name == "execute_cell":
+                        return f"Item inserted at index {idx}"
+                    if name == "execute_item":
                         return [{"type": "stream", "name": "stdout", "text": ""}]
                     return None
 
@@ -256,12 +256,12 @@ mcp-layer:
               retry_interval: 3s
               context:
                 - runtime
-            - check: a tools/list call advertises the three jupyter-named tools
+            - check: a tools/list call advertises the three generic fixture tools
               mcp: list-tools
               stdout:
-                - contains: list_notebooks
-                - contains: insert_cell
-                - contains: execute_cell
+                - contains: list_items
+                - contains: insert_item
+                - contains: execute_item
               context:
                 - runtime
             - check: the server port accepts a TCP connection from the host
@@ -270,4 +270,63 @@ mcp-layer:
               addr:
                 addr: 127.0.0.1:${HOST_PORT:8888}
                 reachable: true
-            - agent-check: a tools/call invocation of list_notebooks returns a notebook listing, and insert_cell / execute_cell respond without a JSON-RPC protocol error against the live fixture
+            - agent-check: a tools/call invocation of list_items returns an item listing, and insert_item / execute_item respond without a JSON-RPC protocol error against the live fixture
+
+# Disposable R10 bed for the mcp-layer fixture. The fixture IS the `mcp:` check
+# verb's witness, so this image gives it a live pod: `charly check run` builds the
+# image, deploys the pod, and executes the candy's baked `mcp:` steps against the
+# running harness-mcp-fixture server, then tears the disposable target down.
+mcp-fixture:
+    candy:
+        description: |
+            Minimal Fedora image composing the mcp-layer fixture, so its disposable
+            R10 bed can deploy it and exercise the mcp: check verb against the live
+            harness-mcp-fixture server.
+        base: fedora:43
+        build:
+            - rpm
+        distro:
+            - fedora:43
+            - fedora
+        candy:
+            - mcp-layer
+
+check-mcp-fixture-pod:
+    pod:
+        image: mcp-fixture
+        disposable: true
+        lifecycle: dev
+        description: >-
+            Sole live proof of the mcp-layer fixture: builds the Fedora image,
+            deploys the pod, and runs the candy's baked mcp: checks (ping and
+            tools/list advertising list_items/insert_item/execute_item) plus a
+            deterministic tools/call of list_items against the running
+            harness-mcp-fixture server on a disposable target.
+        plan:
+            - check: a tools/call of list_items returns a listing without an MCP error
+              id: mcp-call-list-items
+              mcp:
+                  method: call
+                  tool: list_items
+                  input: "{}"
+              exit_status: 0
+              context:
+                  - runtime
+            - check: a tools/call of insert_item passes item_type and returns an insertion result
+              id: mcp-call-insert-item
+              mcp:
+                  method: call
+                  tool: insert_item
+                  input: '{"path":"intro.txt","index":0,"source":"hello","item_type":"text"}'
+              exit_status: 0
+              context:
+                  - runtime
+            - check: a tools/call of execute_item returns an execution result
+              id: mcp-call-execute-item
+              mcp:
+                  method: call
+                  tool: execute_item
+                  input: '{"path":"intro.txt","index":0}'
+              exit_status: 0
+              context:
+                  - runtime
