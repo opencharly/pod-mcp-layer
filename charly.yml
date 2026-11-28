@@ -271,3 +271,44 @@ mcp-layer:
                 addr: 127.0.0.1:${HOST_PORT:8888}
                 reachable: true
             - agent-check: a tools/call invocation of list_items returns an item listing, and insert_item / execute_item respond without a JSON-RPC protocol error against the live fixture
+
+# Disposable R10 bed for the mcp-layer fixture. The fixture IS the `mcp:` check
+# verb's witness, so this image gives it a live pod: `charly check run` builds the
+# image, deploys the pod, and executes the candy's baked `mcp:` steps against the
+# running harness-mcp-fixture server, then tears the disposable target down.
+mcp-fixture:
+    candy:
+        description: |
+            Minimal Fedora image composing the mcp-layer fixture, so its disposable
+            R10 bed can deploy it and exercise the mcp: check verb against the live
+            harness-mcp-fixture server.
+        base: fedora:43
+        build:
+            - rpm
+        distro:
+            - fedora:43
+            - fedora
+        candy:
+            - mcp-layer
+
+check-mcp-fixture-pod:
+    pod:
+        image: mcp-fixture
+        disposable: true
+        lifecycle: dev
+        description: >-
+            Sole live proof of the mcp-layer fixture: builds the Fedora image,
+            deploys the pod, and runs the candy's baked mcp: checks (ping and
+            tools/list advertising list_items/insert_item/execute_item) plus a
+            deterministic tools/call of list_items against the running
+            harness-mcp-fixture server on a disposable target.
+        plan:
+            - check: a tools/call of list_items returns a listing without an MCP error
+              id: mcp-call-list-items
+              mcp:
+                  method: call
+                  tool: list_items
+                  input: "{}"
+              exit_status: 0
+              context:
+                  - runtime
