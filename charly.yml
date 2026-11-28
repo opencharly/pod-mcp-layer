@@ -312,3 +312,21 @@ check-mcp-fixture-pod:
               exit_status: 0
               context:
                   - runtime
+            - check: a tools/call of insert_item passes item_type and returns an insertion result
+              id: mcp-call-insert-item
+              mcp:
+                  method: call
+                  tool: insert_item
+                  input: '{"path":"intro.txt","index":0,"source":"hello","item_type":"text"}'
+              exit_status: 0
+              context:
+                  - runtime
+            - check: a tools/call of execute_item returns an execution result
+              id: mcp-call-execute-item
+              mcp:
+                  method: call
+                  tool: execute_item
+                  input: '{"path":"intro.txt","index":0}'
+              exit_status: 0
+              context:
+                  - runtime
