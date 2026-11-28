@@ -9,8 +9,9 @@ Streamable-HTTP MCP server stub that exercises the `mcp:` check verb.
 A stdlib-only Python server implementing the MCP Streamable HTTP protocol surface
 that the `mcp:` check verb probes (dispatched out-of-process by
 `candy/plugin-mcp`): `initialize`, `ping`, `tools/list`, `tools/call`. It
-advertises three jupyter-named tools (`list_notebooks`, `insert_cell`,
-`execute_cell`) so the `mcp-protocol-probe` recipe's matchers all satisfy.
+advertises three generic fixture tools (`list_items`, `insert_item`,
+`execute_item`) so the `mcp:` check verb's `list-tools` and `call` matchers
+are exercised.
 Stdlib-only (no `fastmcp` install) keeps the image small and the build fast.
 
 | Property | Value |
@@ -19,7 +20,7 @@ Stdlib-only (no `fastmcp` install) keeps the image small and the build fast.
 | Port | `8888` |
 | Requires | `layer-supervisord`, `plugin-mcp` (the out-of-process `mcp:` check verb) |
 | Packages | `python3`, `iproute`, `procps-ng` (Fedora) |
-| mcp_provide | `jupyter` at `http://{{.ContainerName}}:8888/mcp` (http transport) |
+| mcp_provide | `harness-mcp-fixture` at `http://{{.ContainerName}}:8888/mcp` (http transport) |
 | Protocol | MCP `2025-11-25` |
 
 ## How to use it
